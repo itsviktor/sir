@@ -23,7 +23,7 @@ func validateDriver(cfg *Config) error {
 	case "sqlite":
 		return nil
 	default:
-		return fmt.Errorf("invalid driver value: %s", cfg.Driver)
+		return fmt.Errorf("invalid driver name: %s", cfg.Driver)
 	}
 }
 
