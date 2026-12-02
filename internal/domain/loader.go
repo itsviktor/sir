@@ -1,0 +1,143 @@
+package domain
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/ettle/strcase"
+)
+
+func parseComment(line string) (queryKind QueryKind, queryName string, queryParamAliases []*QueryParamAlias, ok bool) {
+	parts := strings.Split(line, " ")
+
+	// Must have at least query type and name.
+	if len(parts) < 2 {
+		return "", "", nil, false
+	}
+
+	queryKind = QueryKind(parts[0])
+	switch queryKind {
+	case QueryOne:
+	case QueryMany:
+	case QueryScalar:
+		break
+	default:
+		return "", "", nil, false
+	}
+
+	queryName = strings.TrimSpace(parts[1])
+
+	paramAliases := make([]*QueryParamAlias, 0)
+	for _, item := range parts[2:] {
+		if item[0] != '$' {
+			continue
+		}
+
+		itemParts := strings.Split(item, ":")
+		if len(itemParts) != 2 {
+			continue
+		}
+
+		paramName := itemParts[0][1:]
+		goName := itemParts[1]
+
+		paramAliases = append(paramAliases, &QueryParamAlias{ParamName: paramName, GoName: goName})
+	}
+
+	return queryKind, queryName, paramAliases, true
+}
+
+func parseQueriesFromContent(content []byte, queryFilePath string) ([]*Query, error) {
+	queries := make([]*Query, 0)
+
+	waitQuery := false
+	var query *Query
+	var queryText strings.Builder
+
+	endquery := func() {
+		query.Text = queryText.String()
+		queryText.Reset()
+		queries = append(queries, query)
+		waitQuery = false
+
+		fmt.Printf("parsed query: %+v\n", query)
+	}
+
+	for lineIndex, rawLine := range strings.Split(string(content), "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" {
+			continue
+		}
+
+		isComment := strings.HasPrefix(line, "--")
+
+		if waitQuery && isComment {
+			endquery()
+		} else if waitQuery {
+			queryText.WriteString(line)
+		}
+
+		if isComment {
+			queryKind, queryName, paramAliases, ok := parseComment(strings.TrimSpace(strings.TrimPrefix(line, "--")))
+			if ok {
+				waitQuery = true
+				query = &Query{
+					Kind:         queryKind,
+					Name:         queryName,
+					FilePath:     queryFilePath,
+					ParamAliases: paramAliases,
+					StartLineNum: lineIndex + 2, // lineIndex starts from zero so +1, and we need the next line after the comment so another +1.
+				}
+			}
+		}
+	}
+
+	if waitQuery {
+		endquery()
+	}
+
+	return queries, nil
+}
+
+func LoadUserQueries(directory string) ([]*Domain, error) {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return nil, fmt.Errorf("read dir \"%s\": %w", directory, err)
+	}
+
+	domains := make([]*Domain, 0)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+
+		entryName := entry.Name()
+		if !strings.HasSuffix(entryName, ".dsql") && !strings.HasSuffix(entryName, ".sql") {
+			continue
+		}
+
+		queryFilePath := filepath.Join(directory, entryName)
+		content, err := os.ReadFile(queryFilePath)
+		if err != nil {
+			return nil, fmt.Errorf("read file \"%s\": %w", queryFilePath, err)
+		}
+
+		filename := strings.TrimSuffix(entryName, filepath.Ext(entryName))
+		domainName := strcase.ToGoPascal(filename)
+
+		queries, err := parseQueriesFromContent(content, queryFilePath)
+		if err != nil {
+			return nil, fmt.Errorf("parse queries in %s: %w", queryFilePath, err)
+		}
+
+		domains = append(domains, &Domain{
+			Name:             domainName,
+			OriginalFilename: entryName,
+			Queries:          queries,
+		})
+	}
+
+	return domains, nil
+}

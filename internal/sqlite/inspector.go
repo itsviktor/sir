@@ -128,5 +128,5 @@ func (i *Inspector) Inspect(ctx context.Context, databaseName string) (map[strin
 		tables[name] = schema.NewTable(name, columns)
 	}
 
-	return nil, nil
+	return tables, nil
 }

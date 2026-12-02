@@ -1,3 +1,5 @@
+-- random comment without any meaning
+
 -- one FindByID
 SELECT * FROM users WHERE id = $id;
 
@@ -5,4 +7,5 @@ SELECT * FROM users WHERE id = $id;
 SELECT * FROM users WHERE name = $data.name AND surname = $data.surname AND age = $data.age;
 
 -- scalar CountAll
-SELECT COUNT(*) FROM users;
+SELECT COUNT(*) 
+FROM users;

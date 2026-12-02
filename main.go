@@ -4,8 +4,10 @@ import (
 	"context"
 
 	"github.com/itsviktor/sir/internal/config"
+	"github.com/itsviktor/sir/internal/domain"
 	"github.com/itsviktor/sir/internal/inspector"
 	"github.com/itsviktor/sir/internal/sqlite"
+	"github.com/itsviktor/sir/internal/utils"
 )
 
 func main() {
@@ -17,5 +19,11 @@ func main() {
 		i = sqlite.NewInspector()
 	}
 
-	i.Inspect(context.Background(), "test.db")
+	tables, err := i.Inspect(context.Background(), "test.db")
+	if err != nil {
+		utils.Fatal("failed to inspect database", "description", err.Error())
+	}
+
+	domain.LoadUserQueries("queries")
+	_ = tables
 }
