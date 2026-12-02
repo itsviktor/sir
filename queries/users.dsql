@@ -4,7 +4,11 @@
 SELECT * FROM users WHERE id = $id;
 
 -- many Find $data:UserFilters
-SELECT * FROM users WHERE name = $data.name AND surname = $data.surname AND age = $data.age;
+SELECT * FROM users 
+WHERE name = $data.name 
+AND surname = $data.surname 
+AND age = $data.age 
+ORDER BY id DESC;
 
 -- scalar CountAll
 SELECT COUNT(*) 

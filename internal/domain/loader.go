@@ -63,10 +63,13 @@ func parseQueriesFromContent(content []byte, queryFilePath string) ([]*Query, er
 		waitQuery = false
 
 		fmt.Printf("parsed query: %+v\n", query)
+		for _, paramAlias := range query.ParamAliases {
+			fmt.Printf("param aliases: %+v\n", *paramAlias)
+		}
 	}
 
 	for lineIndex, rawLine := range strings.Split(string(content), "\n") {
-		line := strings.TrimSpace(rawLine)
+		line := strings.TrimLeft(rawLine, " ")
 		if line == "" {
 			continue
 		}
