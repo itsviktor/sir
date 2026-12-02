@@ -3,9 +3,10 @@
 -- one FindByID
 SELECT * FROM users WHERE id = $id;
 
--- many Find $data:UserFilters $query:UserQuery
+-- many Find $data:UserFilters $data:UserFilters
 SELECT * FROM users 
 WHERE name = $data.name 
+-- added surname so we'll be good
 AND surname = $data.surname 
 AND age = $data.age 
 ORDER BY id DESC;

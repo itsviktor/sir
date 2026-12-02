@@ -39,13 +39,13 @@ func parseComment(line string, lineIndex int, queryFilePath string) (queryKind Q
 
 		itemParts := strings.Split(item, ":")
 		if len(itemParts) != 2 {
-			continue
+			return "", "", nil, false, nil
 		}
 
 		paramName := itemParts[0][1:]
 		goName := itemParts[1]
 
-		if existsParamAlias, ok := paramAliases[goName]; ok {
+		if existsParamAlias, ok := paramAliases[goName]; ok && existsParamAlias.ParamName != paramName {
 			return "", "", nil, false, fmt.Errorf(`%s:%d:%d: duplicated struct name "%s" with params "%s" and "%s"`, queryFilePath, lineIndex+1, 1, goName, existsParamAlias.ParamName, paramName)
 		}
 
@@ -80,30 +80,36 @@ func parseQueriesFromContent(content []byte, queryFilePath string) ([]*Query, er
 			continue
 		}
 
+		var queryKind QueryKind
+		var queryName string
+		var paramAliases []*QueryParamAlias
+		var commentErr error
+		isValidComment := false
+
 		isComment := strings.HasPrefix(line, "--")
-
-		if waitQuery && isComment {
-			endquery()
-		} else if waitQuery {
-			queryText.WriteString(line)
-		}
-
 		if isComment {
 			commentLine := strings.TrimSpace(strings.TrimPrefix(line, "--"))
 
-			queryKind, queryName, paramAliases, ok, err := parseComment(commentLine, lineIndex, queryFilePath)
-			if err != nil {
-				return nil, err
+			queryKind, queryName, paramAliases, isValidComment, commentErr = parseComment(commentLine, lineIndex, queryFilePath)
+			if commentErr != nil {
+				return nil, commentErr
 			}
-			if ok {
-				waitQuery = true
-				query = &Query{
-					Kind:         queryKind,
-					Name:         queryName,
-					FilePath:     queryFilePath,
-					ParamAliases: paramAliases,
-					StartLineNum: lineIndex + 2, // lineIndex starts from zero so +1, and we need the next line after the comment so another +1.
-				}
+		}
+
+		if waitQuery && isComment && isValidComment {
+			endquery()
+		} else if waitQuery && !isComment {
+			queryText.WriteString(line)
+		}
+
+		if isComment && isValidComment {
+			waitQuery = true
+			query = &Query{
+				Kind:         queryKind,
+				Name:         queryName,
+				FilePath:     queryFilePath,
+				ParamAliases: paramAliases,
+				StartLineNum: lineIndex + 2, // lineIndex starts from zero so +1, and we need the next line after the comment so another +1.
 			}
 		}
 	}
@@ -149,7 +155,7 @@ func LoadUserQueries(directory string) ([]*Domain, error) {
 		fmt.Printf("domain name: %s\n", domainName)
 
 		if existDomain, ok := domains[domainName]; ok {
-			return nil, fmt.Errorf(`another file "%s" got the same domain name "%s" as current "%s"; change file name to generate unique domain name`, existDomain.OriginalFilename, domainName, queryFilePath)
+			return nil, fmt.Errorf(`another file "%s" got the same domain name "%s" as current "%s"; rename file to generate unique domain name`, existDomain.OriginalFilename, domainName, queryFilePath)
 		}
 
 		domains[domainName] = &Domain{
