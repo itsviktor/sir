@@ -24,6 +24,10 @@ func main() {
 		utils.Fatal("failed to inspect database", "description", err.Error())
 	}
 
-	domain.LoadUserQueries("queries")
+	domains, err := domain.LoadUserQueries("queries")
+	if err != nil {
+		utils.Fatal("failed to loading user queries", "description", err.Error())
+	}
+	_ = domains
 	_ = tables
 }

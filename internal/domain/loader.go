@@ -2,8 +2,10 @@ package domain
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/ettle/strcase"
@@ -107,10 +109,10 @@ func parseQueriesFromContent(content []byte, queryFilePath string) ([]*Query, er
 func LoadUserQueries(directory string) ([]*Domain, error) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
-		return nil, fmt.Errorf("read dir \"%s\": %w", directory, err)
+		return nil, fmt.Errorf(`read dir "%s": %w`, directory, err)
 	}
 
-	domains := make([]*Domain, 0)
+	domains := make(map[string]*Domain, 0)
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -124,7 +126,7 @@ func LoadUserQueries(directory string) ([]*Domain, error) {
 		queryFilePath := filepath.Join(directory, entryName)
 		content, err := os.ReadFile(queryFilePath)
 		if err != nil {
-			return nil, fmt.Errorf("read file \"%s\": %w", queryFilePath, err)
+			return nil, fmt.Errorf(`read file "%s": %w`, queryFilePath, err)
 		}
 
 		filename := strings.TrimSuffix(entryName, filepath.Ext(entryName))
@@ -135,12 +137,18 @@ func LoadUserQueries(directory string) ([]*Domain, error) {
 			return nil, fmt.Errorf("parse queries in %s: %w", queryFilePath, err)
 		}
 
-		domains = append(domains, &Domain{
+		fmt.Printf("domain name: %s\n", domainName)
+
+		if existDomain, ok := domains[domainName]; ok {
+			return nil, fmt.Errorf(`another file "%s" got the same domain name "%s" as current "%s"; change file name to generate unique domain name`, existDomain.OriginalFilename, domainName, queryFilePath)
+		}
+
+		domains[domainName] = &Domain{
 			Name:             domainName,
-			OriginalFilename: entryName,
+			OriginalFilename: queryFilePath,
 			Queries:          queries,
-		})
+		}
 	}
 
-	return domains, nil
+	return slices.Collect(maps.Values(domains)), nil
 }

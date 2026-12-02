@@ -76,7 +76,7 @@ type sqliteColumn struct {
 func getTableColumns(ctx context.Context, db *sql.DB, name string) ([]sqliteColumn, error) {
 	rows, err := db.QueryContext(ctx, `SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(?) ORDER BY cid`, name)
 	if err != nil {
-		return nil, fmt.Errorf("query sqlite table \"%s\" columns: %w", name, err)
+		return nil, fmt.Errorf(`query sqlite table "%s" columns: %w`, name, err)
 	}
 	defer rows.Close()
 
@@ -85,7 +85,7 @@ func getTableColumns(ctx context.Context, db *sql.DB, name string) ([]sqliteColu
 		var c sqliteColumn
 		var notNull, pk int
 		if err := rows.Scan(&c.Name, &c.Type, &notNull, &c.Default, &pk); err != nil {
-			return nil, fmt.Errorf("scan sqlite column of table \"%s\": %w", name, err)
+			return nil, fmt.Errorf(`scan sqlite column of table "%s": %w`, name, err)
 		}
 
 		c.NotNull = notNull != 0
