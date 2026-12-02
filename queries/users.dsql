@@ -3,7 +3,7 @@
 -- one FindByID
 SELECT * FROM users WHERE id = $id;
 
--- many Find $data:UserFilters
+-- many Find $data:UserFilters $query:UserQuery
 SELECT * FROM users 
 WHERE name = $data.name 
 AND surname = $data.surname 

@@ -11,12 +11,12 @@ import (
 	"github.com/ettle/strcase"
 )
 
-func parseComment(line string) (queryKind QueryKind, queryName string, queryParamAliases []*QueryParamAlias, ok bool) {
+func parseComment(line string, lineIndex int, queryFilePath string) (queryKind QueryKind, queryName string, queryParamAliases []*QueryParamAlias, ok bool, err error) {
 	parts := strings.Split(line, " ")
 
 	// Must have at least query type and name.
 	if len(parts) < 2 {
-		return "", "", nil, false
+		return "", "", nil, false, nil
 	}
 
 	queryKind = QueryKind(parts[0])
@@ -26,12 +26,12 @@ func parseComment(line string) (queryKind QueryKind, queryName string, queryPara
 	case QueryScalar:
 		break
 	default:
-		return "", "", nil, false
+		return "", "", nil, false, nil
 	}
 
 	queryName = strings.TrimSpace(parts[1])
 
-	paramAliases := make([]*QueryParamAlias, 0)
+	paramAliases := make(map[string]*QueryParamAlias, 0)
 	for _, item := range parts[2:] {
 		if item[0] != '$' {
 			continue
@@ -45,10 +45,14 @@ func parseComment(line string) (queryKind QueryKind, queryName string, queryPara
 		paramName := itemParts[0][1:]
 		goName := itemParts[1]
 
-		paramAliases = append(paramAliases, &QueryParamAlias{ParamName: paramName, GoName: goName})
+		if existsParamAlias, ok := paramAliases[goName]; ok {
+			return "", "", nil, false, fmt.Errorf(`%s:%d:%d: duplicated struct name "%s" with params "%s" and "%s"`, queryFilePath, lineIndex+1, 1, goName, existsParamAlias.ParamName, paramName)
+		}
+
+		paramAliases[goName] = &QueryParamAlias{ParamName: paramName, GoName: goName}
 	}
 
-	return queryKind, queryName, paramAliases, true
+	return queryKind, queryName, slices.Collect(maps.Values(paramAliases)), true, nil
 }
 
 func parseQueriesFromContent(content []byte, queryFilePath string) ([]*Query, error) {
@@ -85,7 +89,12 @@ func parseQueriesFromContent(content []byte, queryFilePath string) ([]*Query, er
 		}
 
 		if isComment {
-			queryKind, queryName, paramAliases, ok := parseComment(strings.TrimSpace(strings.TrimPrefix(line, "--")))
+			commentLine := strings.TrimSpace(strings.TrimPrefix(line, "--"))
+
+			queryKind, queryName, paramAliases, ok, err := parseComment(commentLine, lineIndex, queryFilePath)
+			if err != nil {
+				return nil, err
+			}
 			if ok {
 				waitQuery = true
 				query = &Query{
